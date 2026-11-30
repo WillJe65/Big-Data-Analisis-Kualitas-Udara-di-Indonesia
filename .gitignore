@@ -1,0 +1,21 @@
+# Environment & local binaries
+.venv/
+.hadoop/
+__pycache__/
+*.py[cod]
+.env
+.env.local
+
+# Generated pipeline outputs (reproducible by running src/ scripts)
+outputs/**
+!outputs/.gitkeep
+!outputs/README.md
+
+# OS, IDE, & temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/
+.vscode/
+.idea/
