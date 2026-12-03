@@ -44,10 +44,6 @@ CITY_COLORS = {
     "Medan": SERIES_SLATE,
     "Bali": SERIES_SAGE,
 }
-CLUSTER_COLORS = {
-    "Cluster 0": ACCENT_HAZE,
-    "Cluster 1": SERIES_SAGE,
-}
 STATION_META = {
     "Jakarta": {
         "station": "ID-6551345 · WIB",
@@ -365,14 +361,41 @@ def section_header(title: str, tag: str, description: str) -> None:
     )
 
 
+def build_cluster_colors(profile_df: pd.DataFrame | None, clustered_df: pd.DataFrame) -> dict[str, str]:
+    """Map cluster labels to colors by descending mean PM2.5 so severity colors never flip."""
+    if profile_df is not None and not profile_df.empty and {"cluster_label", "mean_pm25"}.issubset(profile_df.columns):
+        ordered = profile_df.sort_values("mean_pm25", ascending=False)["cluster_label"].astype(str).tolist()
+    else:
+        ordered = (
+            clustered_df.groupby("cluster_label")["pm25"]
+            .mean()
+            .sort_values(ascending=False)
+            .index.astype(str)
+            .tolist()
+        )
+    if len(ordered) <= 1:
+        return {lbl: ACCENT_HAZE for lbl in ordered}
+    if len(ordered) == 2:
+        palette = [ACCENT_HAZE, SERIES_SAGE]
+    else:
+        palette = [ACCENT_HAZE] + [SERIES_SLATE] * (len(ordered) - 2) + [SERIES_SAGE]
+    return dict(zip(ordered, palette))
+
+
 hourly = read_spark_csv(DASH_DIR / "hourly")
 clustered = read_spark_csv(DASH_DIR / "clustered")
 cluster_dist = read_spark_csv(DASH_DIR / "cluster_city_distribution")
 cluster_profile = read_spark_csv(DASH_DIR / "cluster_profile")
 
 if hourly is None or clustered is None or cluster_dist is None:
-    st.warning("Output belum tersedia. Jalankan 01_ingest_mongodb.py, 02_process_spark.py, lalu 03_train_kmeans.py.")
+    st.warning(
+        "Output belum tersedia. Jalankan 01_ingest_mongodb.py -> 02_process_spark.py -> "
+        "03_train_kmeans.py, atau mode cepat tanpa MongoDB: python src/03_train_kmeans.py --source csv"
+    )
     st.stop()
+
+CLUSTER_COLORS = build_cluster_colors(cluster_profile, clustered)
+CLUSTER_ORDER = list(CLUSTER_COLORS.keys())
 
 for frame in (hourly, clustered):
     frame["timestamp_local"] = pd.to_datetime(frame["timestamp_local"], errors="coerce")
@@ -691,7 +714,7 @@ with col_left:
             y="um003_log",
             color="cluster_label",
             color_discrete_map=CLUSTER_COLORS,
-            category_orders={"cluster_label": ["Cluster 0", "Cluster 1"]},
+            category_orders={"cluster_label": CLUSTER_ORDER},
             hover_data={"city": True, "timestamp_local": True, "pm1": ":.1f", "pm25": ":.1f", "um003": ":.0f"},
             labels={"pm1_log": "log1p(PM1)", "um003_log": "log1p(UM003)", "cluster_label": ""},
             opacity=0.76,
@@ -737,7 +760,7 @@ with col_right:
             color_discrete_map=CLUSTER_COLORS,
             barmode="stack",
             orientation="h",
-            category_orders={"city": city_order, "cluster_label": ["Cluster 0", "Cluster 1"]},
+            category_orders={"city": city_order, "cluster_label": CLUSTER_ORDER},
             custom_data=["observations"],
             labels={"city": "", "percentage": "Proporsi (%)", "cluster_label": ""},
             text="percentage",

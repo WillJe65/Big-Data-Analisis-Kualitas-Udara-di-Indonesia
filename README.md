@@ -18,6 +18,7 @@ air_quality_bigdata_starter/
 │   ├── 05_expand_benchmark_data.py # data sintetis terpisah untuk uji volume
 │   ├── 06_outlier_sensitivity.py # analisis sensitivitas outlier (asli vs pooled vs per kota)
 │   ├── 07_benchmark_threads.py   # benchmark pelengkap local[1], local[2], local[4]
+│   ├── clustering_core.py        # modul bersama clustering K-Means (selaras dengan tubes)
 │   ├── config.py
 │   └── spark_utils.py
 ├── dashboard/app.py              # 5 komponen dashboard Minggu 11
@@ -99,15 +100,21 @@ Hasil:
 
 Bagian `groupBy + pivot` menghasilkan shuffle. Transformasi Spark bersifat lazy sampai action seperti `count()` dipanggil. Script mencetak schema, jumlah partition, execution plan, dan contoh query Spark SQL.
 
-### Langkah 3 – evaluasi K-Means dengan holdout
+### Langkah 3 – evaluasi K-Means (k-sweep + holdout)
 
 ```bash
+# Mode pipeline penuh (membaca dari MongoDB Silver)
 python src/03_train_kmeans.py --master 'local[2]' --k 2
+
+# Mode cepat lokal tanpa MongoDB (langsung dari data/raw/*.csv)
+python src/03_train_kmeans.py --master 'local[2]' --source csv --k 2
 ```
 
-Pipeline menggunakan split kronologis 80/20 per kota; assembler, scaler, dan K-Means di-fit pada bagian train. Enam skenario A–F dibandingkan pada k=2. Metrik Euclidean silhouette dihitung pada test set; Spark squared-Euclidean silhouette disimpan terpisah agar tidak tertukar. ARI antar model adalah ukuran kesepakatan partisi pada observasi test yang sama, bukan akurasi supervised.
+Pipeline menjalankan dua evaluasi melalui modul bersama `src/clustering_core.py`:
+1. **Sweep in-sample `k = 2..6` Model A & B** (selaras dengan notebook baseline di `E:\Tugas\MahaData\tubes`), disimpan ke `outputs/dashboard/cluster_metrics_k_sweep.csv`.
+2. **Split kronologis 80/20 per kota** (`880` train / `222` test); assembler, scaler, dan K-Means di-fit pada bagian train untuk enam skenario A–F pada `k = 2`. Metrik Euclidean silhouette dihitung pada test set; Spark squared-Euclidean silhouette disimpan terpisah agar tidak tertukar. ARI antar model adalah ukuran kesepakatan partisi pada observasi test yang sama, bukan akurasi supervised.
 
-Setelah evaluasi, Model B (PM1 + UM003) di-fit ulang pada seluruh data aktual untuk menghasilkan label dashboard. Hasil disimpan ke MongoDB `measurements_clustered`, Parquet, dan CSV dashboard. Nilai metrik holdout yang baru dapat berbeda dari baseline in-sample Minggu 10.
+Setelah evaluasi, Model B (`pm1_log` + `um003_log`) di-fit ulang pada seluruh data aktual dengan kanonisasi ID klaster (berdasarkan urutan menurun `mean_pm25`) untuk menghasilkan label dashboard. Hasil disimpan ke MongoDB `measurements_clustered` (pada mode MongoDB), Parquet, dan CSV dashboard.
 
 ### Langkah 3b – analisis sensitivitas outlier (opsional / validasi)
 
@@ -115,7 +122,7 @@ Setelah evaluasi, Model B (PM1 + UM003) di-fit ulang pada seluruh data aktual un
 python src/06_outlier_sensitivity.py --master 'local[2]'
 ```
 
-Membandingkan klastering pada data asli, pembersihan pooled IQR (1,5×), dan pembersihan per-kota IQR (1,5×) untuk Model A dan Model B tanpa menghapus outlier pada pipeline utama maupun mengubah `references/_cek_outlier.py`. Hasil disimpan ke `outputs/outlier_sensitivity/`.
+Secara default `--source auto` membaca Parquet lokal jika tersedia atau langsung dari CSV mentah (dapat diberi `--source mongodb` untuk membaca MongoDB). Script membandingkan klastering pada data asli, pembersihan pooled IQR (1,5×), dan pembersihan per-kota IQR (1,5×) untuk Model A dan Model B tanpa menghapus outlier pada pipeline utama maupun mengubah `references/_cek_outlier.py`. Hasil disimpan ke `outputs/outlier_sensitivity/`.
 
 ### Langkah 4 – dashboard
 

@@ -22,23 +22,32 @@ def _configure_windows_env() -> None:
                 os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
 
 
-def create_spark(app_name: str, master: str | None = None) -> SparkSession:
+def create_spark(app_name: str, master: str | None = None, use_mongo: bool = True) -> SparkSession:
     _configure_windows_env()
     os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
-    uri = MONGO_URI.rstrip("/")
     builder = (
         SparkSession.builder
         .master(master or SPARK_MASTER)
         .appName(app_name)
-        .config("spark.jars.packages", MONGO_SPARK_CONNECTOR)
-        .config("spark.mongodb.read.connection.uri", uri)
-        .config("spark.mongodb.write.connection.uri", uri)
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.shuffle.partitions", "4")
     )
+    if use_mongo:
+        uri = MONGO_URI.rstrip("/")
+        builder = (
+            builder
+            .config("spark.jars.packages", MONGO_SPARK_CONNECTOR)
+            .config("spark.mongodb.read.connection.uri", uri)
+            .config("spark.mongodb.write.connection.uri", uri)
+        )
     if os.environ.get("HADOOP_HOME"):
         builder = builder.config("spark.hadoop.hadoop.home.dir", os.environ["HADOOP_HOME"])
     return builder.getOrCreate()
+
+
+def _can_use_hadoop_write() -> bool:
+    """Return True when Spark native Hadoop writes are supported."""
+    return os.name != "nt" or bool(os.environ.get("HADOOP_HOME"))
 
 
 def read_mongo_collection(spark: SparkSession, collection: str):
@@ -62,10 +71,31 @@ def write_mongo_collection(df, collection: str, mode: str = "overwrite") -> None
 
 def write_csv_folder(df, output_folder) -> None:
     """Write a single-part CSV folder for the lightweight Streamlit dashboard."""
-    output_folder = str(output_folder)
-    (
-        df.coalesce(1).write.mode("overwrite")
-        .option("header", True)
-        .option("encoding", "UTF-8")
-        .csv(output_folder)
-    )
+    folder = Path(output_folder)
+    if _can_use_hadoop_write():
+        (
+            df.coalesce(1).write.mode("overwrite")
+            .option("header", True)
+            .option("encoding", "UTF-8")
+            .csv(str(folder))
+        )
+        return
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for existing in folder.glob("part-*.csv"):
+        existing.unlink()
+    df.toPandas().to_csv(folder / "part-00000.csv", index=False, encoding="utf-8")
+
+
+def write_parquet_safe(df, output_folder) -> None:
+    """Write a Parquet folder using Spark or a pandas fallback on Windows without winutils."""
+    folder = Path(output_folder)
+    if _can_use_hadoop_write():
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        df.write.mode("overwrite").parquet(str(folder))
+        return
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for existing in folder.glob("*.parquet"):
+        existing.unlink()
+    df.toPandas().to_parquet(folder / "part-00000.parquet", index=False)
