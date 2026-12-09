@@ -2,8 +2,6 @@
 
 Starter project ini memetakan persyaratan tugas Mahadata IF25-40402 ke pipeline yang bisa dijalankan bertahap. Pipeline memakai tiga CSV OpenAQ yang diberikan, MongoDB sebagai NoSQL, PySpark untuk pemrosesan, Spark MLlib untuk K-Means, dan Streamlit untuk dashboard.
 
-> **Penting:** data riil yang disediakan relatif kecil (5.076 baris sensor-parameter, 1.102 kombinasi kota-jam setelah pivot). Ini bukan bukti dataset sudah berskala Big Data. Jika dosen menetapkan ambang volume, gunakan script replikasi sintetis hanya untuk benchmark dan pisahkan dari analisis aktual.
-
 ## 1. Isi project
 
 ```text
@@ -60,8 +58,6 @@ docker compose up -d mongodb
 # Opsi B: MongoDB lokal native (Windows Service / mongod di 127.0.0.1:27017)
 # Pastikan service MongoDB aktif pada port 27017 sesuai MONGO_URI di .env
 ```
-
-> **Catatan khusus Windows (PySpark):** Spark di Windows memerlukan `winutils.exe` dan `hadoop.dll` (Hadoop 3.3.x). `src/spark_utils.py` otomatis mendeteksi folder lokal proyek `.hadoop/bin/` jika `HADOOP_HOME` belum disetel di sistem, serta mengarahkan `PYSPARK_PYTHON` ke interpreter `.venv`. Folder `.hadoop/` diabaikan oleh Git (`.gitignore`).
 
 4. Pastikan tiga CSV ada pada `data/raw/` (sudah disertakan pada starter ZIP).
 
