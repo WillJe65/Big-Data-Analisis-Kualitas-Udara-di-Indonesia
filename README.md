@@ -1,3 +1,11 @@
+## Tautan Laporan (UTS & UAS)
+
+- Folder Google Drive (UTS & UAS): https://drive.google.com/drive/folders/1gaiXDFhT4JgqoRQs8ljSha_ETsgoXOex?usp=sharing
+- Laporan UTS (Kelompok-10_UTS-Mahadata): https://docs.google.com/document/d/15cn2HODcOP0qg7dmXVwIr5caSr_Jt3jN/edit?usp=drive_link&ouid=112886214804437827120&rtpof=true&sd=true
+- Laporan Akhir UAS (Kelompok-10_UAS-Mahadata): https://docs.google.com/document/d/1C8oa91js386MdBv1ZLsD0pj8QuoEJKsj/edit?usp=drive_link&ouid=112886214804437827120&rtpof=true&sd=true
+
+---
+
 # Indonesia Air Quality – End-to-End Big Data Starter
 
 Starter project ini memetakan persyaratan tugas Mahadata IF25-40402 ke pipeline yang bisa dijalankan bertahap. Pipeline memakai tiga CSV OpenAQ yang diberikan, MongoDB sebagai NoSQL, PySpark untuk pemrosesan, Spark MLlib untuk K-Means, dan Streamlit untuk dashboard.
